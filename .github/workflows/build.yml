@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-ci-\${{ github.ref }}
+  group: android-ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -72,15 +72,15 @@ jobs:
 
       - name: Publish or update GitHub release
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="build-\${GITHUB_RUN_NUMBER}"
+          TAG="build-${GITHUB_RUN_NUMBER}"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" release/app-debug.apk --repo "$GITHUB_REPOSITORY" --clobber
           else
             gh release create "$TAG" release/app-debug.apk \
               --repo "$GITHUB_REPOSITORY" \
-              --title "Hydration Reminder, build \${GITHUB_RUN_NUMBER}" \
+              --title "Hydration Reminder, build ${GITHUB_RUN_NUMBER}" \
               --notes "Debug APK built and tested by GitHub Actions." \
               --target "$GITHUB_SHA"
           fi
