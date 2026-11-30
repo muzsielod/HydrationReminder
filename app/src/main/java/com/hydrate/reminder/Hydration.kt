@@ -3,6 +3,7 @@ package com.hydrate.reminder
 import android.content.Context
 import android.text.format.DateFormat
 import java.util.Calendar
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -41,7 +42,7 @@ object Hydration {
 
     /** Splits the goal into glasses and spreads the reminders evenly from start to end. */
     fun plan(goalMl: Int, glassMl: Int, startMin: Int, endMin: Int): Plan {
-        val glasses = (goalMl.toDouble() / glassMl).roundToInt().coerceAtLeast(1)
+        val glasses = ceil(goalMl.toDouble() / glassMl).toInt().coerceAtLeast(1)
         val times = ArrayList<Int>()
         if (glasses == 1) {
             times.add(startMin)

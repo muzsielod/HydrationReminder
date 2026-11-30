@@ -103,7 +103,6 @@ class MainActivity : Activity() {
         setContentView(buildUi())
         loadSaved()
         Notifier.ensureChannel(this)
-        askNotificationPermission()
     }
 
     override fun onResume() {
@@ -279,7 +278,7 @@ class MainActivity : Activity() {
 
         val drank = store.drankToday()
         tallyText.text = tally(drank, plan.glasses)
-        amountText.text = "${drank * plan.glassMl} ml of ${plan.glasses * plan.glassMl} ml"
+        amountText.text = "${drank * plan.glassMl} ml of ${plan.goalMl} ml"
         rebuildGlasses(plan.glasses, drank)
 
         val next = Scheduler.nextTrigger(this)
@@ -370,6 +369,7 @@ class MainActivity : Activity() {
 
     private fun logGlass(delta: Int) {
         store.addGlasses(delta)
+        Scheduler.scheduleNext(this)
         Notifier.dismiss(this)
         refreshToday()
     }
@@ -422,7 +422,13 @@ class MainActivity : Activity() {
     }
 
     private fun sendTest() {
-        askNotificationPermission()
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            askNotificationPermission()
+            Toast.makeText(this, "Allow notifications, then tap this button again.", Toast.LENGTH_LONG).show()
+            return
+        }
         val plan = store.plan()
         Notifier.showReminder(this, 0, plan?.glasses ?: 8, store.glassMl)
         refreshToday()

@@ -44,7 +44,7 @@ object Scheduler {
     fun nextTrigger(context: Context): Trigger? {
         val store = Store(context)
         val plan = store.plan() ?: return null
-        if (!store.remindersOn) return null
+        if (!store.remindersOn || store.drankToday() >= plan.glasses) return null
         val now = System.currentTimeMillis()
         for (dayOffset in 0..1) {
             for (i in plan.times.indices) {

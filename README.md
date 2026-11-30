@@ -1,18 +1,41 @@
 # Hydration Reminder
 
-Android app that works out how much you should drink each day from your age, height and
-weight, splits it into glasses (300 ml by default) and reminds you between 9 AM and 9 PM
-(both times adjustable).
+A small native Android app that estimates a daily water-drinking target from age, height and weight, divides it into glasses (300 ml by default), and schedules reminders during a configurable daily window.
 
-- Kotlin, no external libraries, Android 5.0+ (API 21)
-- Reminders sound through the notification channel "Drink reminders"
-- "I drank it" button on the notification logs a glass; reminders stop once the goal is reached
+- Kotlin, with no third-party runtime libraries
+- Android 5.0+ (minimum API 21)
+- Notification channel: **Drink reminders**
+- The notification's **I drank it** action records a glass
+- Reminders stop being scheduled when the daily glass target is reached
 
-## Build without a PC
+## Build with GitHub Actions
 
-1. Create a GitHub repository and upload this zip to it (Add file > Upload files).
-2. Add the file `.github/workflows/build.yml` (Add file > Create new file, paste the content).
-3. The "Build APK" run starts by itself. When it turns green, open Releases and download
-   `HydrationReminder.apk`.
+The workflow in [\`.github/workflows/build.yml\`](.github/workflows/build.yml) runs automatically for pull requests targeting \`main\` and pushes to \`main\`. It uses JDK 17, Gradle 8.7 and Android SDK 34, then runs the unit-test task and builds the debug APK.
 
-Debug builds share one fixed signing key, so a new build installs over the old one.
+To start a build manually, open **Actions → Android CI → Run workflow**.
+
+After a successful run:
+
+1. Open the workflow run in **Actions**.
+2. Download the **HydrationReminder-apk** artifact.
+3. On pushes to \`main\`, the workflow also publishes the APK in a GitHub Release named \`build-N\`.
+
+Pull-request builds validate the app and upload an artifact; they do not publish releases.
+
+## Build locally
+
+Install JDK 17, Android SDK platform 34, Android build-tools 34.0.0 and Gradle 8.7. Then run:
+
+\`\`\`bash
+gradle assembleDebug
+\`\`\`
+
+The APK is written to:
+
+\`\`\`
+app/build/outputs/apk/debug/app-debug.apk
+\`\`\`
+
+## Signing note
+
+The repository includes a fixed **debug-only** keystore so personal debug APK builds can be installed as updates over earlier builds. It is not a production signing key and must not be used to publish a production release.

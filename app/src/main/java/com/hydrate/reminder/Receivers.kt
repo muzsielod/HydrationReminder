@@ -29,6 +29,7 @@ class DrinkReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         Store(context).addGlasses(1)
+        Scheduler.scheduleNext(context)
         Notifier.dismiss(context)
     }
 }
