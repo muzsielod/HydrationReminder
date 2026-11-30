@@ -6,7 +6,7 @@ A small native Android app that estimates a daily water-drinking target from age
 - Android 5.0+ (minimum API 21)
 - Notification channel: **Drink reminders**
 - The notification's **I drank it** action records a glass
-- Reminders stop being scheduled when the daily glass target is reached
+- Remaining reminders are skipped once the target is reached; the schedule resumes the next day
 
 ## Build with GitHub Actions
 
