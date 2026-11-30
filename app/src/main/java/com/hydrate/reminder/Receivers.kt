@@ -27,10 +27,22 @@ class ReminderReceiver : BroadcastReceiver() {
 /** The "I drank it" button on the notification. */
 class DrinkReceiver : BroadcastReceiver() {
 
+    companion object {
+        const val ACTION_DRINK_LOGGED = "com.hydrate.reminder.ACTION_DRINK_LOGGED"
+        const val EXTRA_TOTAL = "total"
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
-        Store(context).addGlasses(1)
+        val total = Store(context).addGlasses(1)
         Scheduler.scheduleNext(context)
         Notifier.dismiss(context)
+
+        // Refresh the visible progress immediately when the app is already open.
+        context.sendBroadcast(
+            Intent(ACTION_DRINK_LOGGED)
+                .setPackage(context.packageName)
+                .putExtra(EXTRA_TOTAL, total)
+        )
     }
 }
 
