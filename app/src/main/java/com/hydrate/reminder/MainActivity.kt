@@ -3,6 +3,8 @@ package com.hydrate.reminder
 import android.Manifest
 import android.app.Activity
 import android.app.NotificationManager
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
@@ -105,10 +107,29 @@ class MainActivity : Activity() {
         Notifier.ensureChannel(this)
     }
 
+    private val drinkLoggedReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            // The notification action updated SharedPreferences; redraw the live tally.
+            refreshToday()
+        }
+    }
+
+    @Suppress("UnspecifiedRegisterReceiverFlag")
     override fun onResume() {
         super.onResume()
+        val filter = IntentFilter(DrinkReceiver.ACTION_DRINK_LOGGED)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(drinkLoggedReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(drinkLoggedReceiver, filter)
+        }
         Scheduler.scheduleNext(this) // keeps the reminder chain alive
         refreshToday()
+    }
+
+    override fun onPause() {
+        unregisterReceiver(drinkLoggedReceiver)
+        super.onPause()
     }
 
     override fun onRequestPermissionsResult(
