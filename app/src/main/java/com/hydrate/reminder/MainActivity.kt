@@ -303,6 +303,7 @@ class MainActivity : Activity() {
     /** The top part: today's glasses, built from what is saved. */
     private fun refreshToday() {
         warnPanel.visibility = if (notificationsBlocked()) View.VISIBLE else View.GONE
+        refreshHistory()
 
         val plan = store.plan()
         if (plan == null) {
@@ -317,7 +318,6 @@ class MainActivity : Activity() {
         tallyText.text = tally(drank, plan.glasses)
         amountText.text = "${volumeLabel(store.drankMlToday())} of ${plan.goalMl} ml"
         rebuildGlasses(plan.glasses, drank)
-        refreshHistory()
 
         val next = Scheduler.nextTrigger(this)
         nextText.text = when {
