@@ -39,6 +39,7 @@ import android.widget.TextView
 import android.widget.Toast
 import java.util.Calendar
 import java.util.Date
+import java.util.Locale
 
 private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
 private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -81,6 +82,7 @@ class MainActivity : Activity() {
     private lateinit var amountText: TextView
     private lateinit var glassArea: LinearLayout
     private lateinit var nextText: TextView
+    private lateinit var historyArea: LinearLayout
 
     private lateinit var ageInput: EditText
     private lateinit var heightInput: EditText
@@ -189,6 +191,12 @@ class MainActivity : Activity() {
         hero.addView(heroButtons, lp(MATCH, WRAP, 0, 14))
         page.addView(hero, lp(MATCH, WRAP))
 
+        page.addView(divider(), lp(MATCH, dp(1), 0, 22, 0, 18))
+        page.addView(sectionTitle("Recent days"))
+        historyArea = LinearLayout(this)
+        historyArea.orientation = LinearLayout.VERTICAL
+        page.addView(historyArea, lp(MATCH, WRAP, 0, 8))
+
         emptyHint = text(
             "Tell me a little about you. I'll work out how much to drink each day and remind you glass by glass.",
             16f, muted
@@ -256,6 +264,14 @@ class MainActivity : Activity() {
         battery.setPadding(0, dp(10), 0, dp(10))
         battery.setOnClickListener { openBatterySettings() }
         page.addView(battery, lp(WRAP, WRAP, 0, 8))
+        page.addView(
+            text(
+                "For Xiaomi/Redmi: enable Autostart for this app and set Battery saver to No restrictions. " +
+                    "Android stops scheduled reminders after a force-stop; open the app again to resume them.",
+                12f, muted
+            ),
+            lp(MATCH, WRAP, 0, 0, 0, 12)
+        )
 
         scroll = ScrollView(this)
         scroll.setBackgroundColor(tide)
@@ -299,8 +315,9 @@ class MainActivity : Activity() {
 
         val drank = store.drankToday()
         tallyText.text = tally(drank, plan.glasses)
-        amountText.text = "${drank * plan.glassMl} ml of ${plan.goalMl} ml"
+        amountText.text = "${volumeLabel(store.drankMlToday())} of ${plan.goalMl} ml"
         rebuildGlasses(plan.glasses, drank)
+        refreshHistory()
 
         val next = Scheduler.nextTrigger(this)
         nextText.text = when {
@@ -308,6 +325,36 @@ class MainActivity : Activity() {
             !store.remindersOn -> "Reminders are off"
             next != null -> "Next reminder: " + whenLabel(next.at)
             else -> ""
+        }
+    }
+
+    private fun volumeLabel(ml: Int): String = if (ml >= 1000) {
+        String.format(Locale.getDefault(), "%.2f L (%d ml)", ml / 1000.0, ml)
+    } else {
+        "$ml ml"
+    }
+
+    private fun refreshHistory() {
+        historyArea.removeAllViews()
+        val entries = store.recentIntake(14)
+        if (entries.isEmpty()) {
+            historyArea.addView(text("Your daily totals will appear here as you log drinks.", 14f, muted))
+            return
+        }
+        val dateFormat = java.text.SimpleDateFormat("EEE, d MMM", Locale.getDefault())
+        for (entry in entries) {
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.gravity = android.view.Gravity.CENTER_VERTICAL
+            val parts = entry.date.split("-")
+            val date = Calendar.getInstance()
+            date.set(parts[0].toInt(), parts[1].toInt() - 1, parts[2].toInt())
+            val dateText = text(dateFormat.format(date.time), 14f, muted)
+            val amount = text(volumeLabel(entry.ml), 14f, deep)
+            amount.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
+            row.addView(dateText, LinearLayout.LayoutParams(0, WRAP, 1f))
+            row.addView(amount, lp(WRAP, WRAP))
+            historyArea.addView(row, lp(MATCH, WRAP, 0, 5, 0, 5))
         }
     }
 
