@@ -3,10 +3,10 @@ package com.hydrate.reminder
 import android.content.Context
 import android.content.SharedPreferences
 import java.util.Calendar
+import java.util.Locale
 
-/** Everything the app remembers: your details, the reminder window and today's glasses. */
+/** Everything the app remembers: your details, reminder window and daily intake history. */
 class Store(context: Context) {
-
     private val p: SharedPreferences =
         context.applicationContext.getSharedPreferences("hydration", Context.MODE_PRIVATE)
 
@@ -41,7 +41,6 @@ class Store(context: Context) {
     val hasProfile: Boolean
         get() = age > 0 && heightCm > 0f && weightKg > 0f
 
-    /** The saved plan, or null until age, height and weight have been saved. */
     fun plan(): Plan? {
         if (!hasProfile) return null
         val goal = Hydration.dailyGoalMl(age, heightCm.toDouble(), weightKg.toDouble())
@@ -53,13 +52,51 @@ class Store(context: Context) {
         return c.get(Calendar.YEAR).toString() + "-" + c.get(Calendar.DAY_OF_YEAR)
     }
 
-    /** Glasses logged today (starts from 0 again every day). */
+    private fun dateKey(c: Calendar): String = String.format(
+        Locale.US, "%04d-%02d-%02d",
+        c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH)
+    )
+
+    private fun historyKey(date: String): String = "intake_$date"
+
     fun drankToday(): Int =
         if (p.getString("day", "") == dayKey()) p.getInt("drank", 0) else 0
 
+    /** Falls back to the previous app version's glass counter when upgrading. */
+    fun drankMlToday(): Int {
+        if (p.getString("day", "") != dayKey()) return 0
+        val saved = p.getInt(historyKey(dateKey(Calendar.getInstance())), -1)
+        return if (saved >= 0) saved else drankToday() * glassMl
+    }
+
     fun addGlasses(delta: Int): Int {
         val n = (drankToday() + delta).coerceAtLeast(0)
-        p.edit().putString("day", dayKey()).putInt("drank", n).apply()
+        val ml = (drankMlToday() + delta * glassMl).coerceAtLeast(0)
+        p.edit()
+            .putString("day", dayKey())
+            .putInt("drank", n)
+            .putInt(historyKey(dateKey(Calendar.getInstance())), ml)
+            .apply()
         return n
     }
+
+    /** Most recent days with recorded intake, newest first. */
+    fun recentIntake(days: Int = 14): List<DailyIntake> {
+        val result = mutableListOf<DailyIntake>()
+        val c = Calendar.getInstance()
+        repeat(days.coerceAtLeast(1)) { index ->
+            val key = dateKey(c)
+            val stored = p.getInt(historyKey(key), -1)
+            val ml = when {
+                stored >= 0 -> stored
+                index == 0 && p.getString("day", "") == dayKey() -> drankToday() * glassMl
+                else -> 0
+            }
+            if (ml > 0) result.add(DailyIntake(key, ml))
+            c.add(Calendar.DAY_OF_YEAR, -1)
+        }
+        return result
+    }
 }
+
+data class DailyIntake(val date: String, val ml: Int)
