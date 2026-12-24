@@ -28,10 +28,13 @@ class DrinkReceiver : BroadcastReceiver() {
         const val EXTRA_TOTAL = "total"
         const val EXTRA_EVENT_ID = "event_id"
         const val EXTRA_GLASS_ML = "glass_ml"
+        const val EXTRA_IS_TEST = "is_test"
     }
     override fun onReceive(context: Context, intent: Intent) {
         val store = Store(context)
-        store.respondToReminder(intent.getStringExtra(EXTRA_EVENT_ID), intent.getIntExtra(EXTRA_GLASS_ML, store.glassMl))
+        if (!intent.getBooleanExtra(EXTRA_IS_TEST, false)) {
+            store.respondToReminder(intent.getStringExtra(EXTRA_EVENT_ID), intent.getIntExtra(EXTRA_GLASS_ML, store.glassMl))
+        }
         Scheduler.scheduleNext(context)
         Notifier.dismiss(context)
         context.sendBroadcast(Intent(ACTION_DRINK_LOGGED).setPackage(context.packageName)
