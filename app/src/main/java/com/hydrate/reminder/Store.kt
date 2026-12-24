@@ -57,7 +57,12 @@ class Store(context:Context) {
     fun intakeForDate(date:String)=readEvents().filter{dateKey(it.at)==date}.sumOf{it.ml}
     fun recordReminder(id:String=System.currentTimeMillis().toString()):String{val a=readReminders();if(a.none{it.id==id}){a.add(ReminderEvent(id,System.currentTimeMillis(),null));saveReminders(a)};return id}
     fun respondToReminder(id:String?,ml:Int){val a=readReminders();val target=if(id.isNullOrBlank())a.lastOrNull{it.respondedAt==null}else a.firstOrNull{it.id==id};if(target!=null&&target.respondedAt==null){val now=System.currentTimeMillis();saveReminders(a.map{if(it.id==target.id)it.copy(respondedAt=now)else it});addDrink(ml,1,"notification")}else if(target==null)addDrink(ml,1,"notification")}
-    fun dailyTotals(days:Int):List<DailyIntake>{val c=Calendar.getInstance();val out=mutableListOf<DailyIntake>();repeat(days.coerceAtLeast(1)){val d=dateKey(c);out.add(DailyIntake(d,intakeForDate(d)));c.add(Calendar.DAY_OF_YEAR,-1)};return out.reversed()}
+    fun dailyTotals(days:Int):List<DailyIntake>{
+        val byDate=readEvents().groupBy { dateKey(it.at) }.mapValues { entry -> entry.value.sumOf { it.ml } }
+        val c=Calendar.getInstance();val out=mutableListOf<DailyIntake>()
+        repeat(days.coerceAtLeast(1)){val d=dateKey(c);out.add(DailyIntake(d,byDate[d]?:0));c.add(Calendar.DAY_OF_YEAR,-1)}
+        return out.reversed()
+    }
     fun recentIntake(days:Int=14)=dailyTotals(days).filter{it.ml>0}.reversed()
     fun averageForLastDays(days:Int):Int {
         val totals=dailyTotals(days)
