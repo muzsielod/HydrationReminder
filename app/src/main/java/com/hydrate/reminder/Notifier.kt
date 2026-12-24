@@ -10,7 +10,6 @@ import android.graphics.Color
 import android.os.Build
 
 object Notifier {
-
     private const val CHANNEL_ID = "hydration_reminders"
     private const val NOTIFICATION_ID = 1001
 
@@ -26,33 +25,27 @@ object Notifier {
     }
 
     @Suppress("DEPRECATION")
-    fun showReminder(context: Context, index: Int, total: Int, glassMl: Int) {
+    fun showReminder(context: Context, index: Int, total: Int, glassMl: Int, eventId: String? = null) {
         ensureChannel(context)
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-
         var flags = PendingIntent.FLAG_UPDATE_CURRENT
         if (Build.VERSION.SDK_INT >= 23) flags = flags or PendingIntent.FLAG_IMMUTABLE
-
         val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), flags)
-        val drank = PendingIntent.getBroadcast(context, 1, Intent(context, DrinkReceiver::class.java), flags)
-
-        val builder = if (Build.VERSION.SDK_INT >= 26) {
-            Notification.Builder(context, CHANNEL_ID)
-        } else {
-            Notification.Builder(context)
-        }
+        val actionIntent = Intent(context, DrinkReceiver::class.java)
+            .putExtra(DrinkReceiver.EXTRA_EVENT_ID, eventId)
+            .putExtra(DrinkReceiver.EXTRA_GLASS_ML, glassMl)
+        val requestCode = (eventId?.hashCode() ?: 1)
+        val drank = PendingIntent.getBroadcast(context, requestCode, actionIntent, flags)
+        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, CHANNEL_ID) else Notification.Builder(context)
         builder.setSmallIcon(R.drawable.ic_stat_drop)
-        builder.setContentTitle("Time for a glass of water \uD83D\uDCA7")
-        builder.setContentText("Glass ${index + 1} of $total \u00B7 $glassMl ml")
+        builder.setContentTitle("Time for a glass of water 💧")
+        builder.setContentText("Glass ${index + 1} of $total · $glassMl ml")
         builder.setColor(Color.parseColor("#1678C2"))
         builder.setCategory(Notification.CATEGORY_REMINDER)
         builder.setContentIntent(open)
         builder.setAutoCancel(true)
         builder.addAction(0, "I drank it", drank)
-        if (Build.VERSION.SDK_INT < 26) {
-            builder.setPriority(Notification.PRIORITY_HIGH)
-            builder.setDefaults(Notification.DEFAULT_ALL)
-        }
+        if (Build.VERSION.SDK_INT < 26) { builder.setPriority(Notification.PRIORITY_HIGH); builder.setDefaults(Notification.DEFAULT_ALL) }
         nm.notify(NOTIFICATION_ID, builder.build())
     }
 
