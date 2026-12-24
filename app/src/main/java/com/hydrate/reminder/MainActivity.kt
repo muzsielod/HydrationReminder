@@ -63,6 +63,7 @@ class MainActivity : Activity() {
     private var dividerColor = 0
     private var green = Color.rgb(22,163,74)
     private var orange = Color.rgb(217,119,6)
+    private val ignoredRed = Color.rgb(220,38,38)
 
     private val drinkReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -278,6 +279,39 @@ class MainActivity : Activity() {
         repeat(plan.glasses.coerceAtMost(12)){n->glasses.addView(label(if(n<done)"●" else "○",22f,if(n<done)accent else muted),LinearLayout.LayoutParams(0,WRAP,1f))}
         box.addView(glasses)
         box.addView(label(if(done>=plan.glasses)"Daily goal reached. Well done!" else if(!store.remindersOn)"Reminders are off." else "Keep going, one glass at a time.",14f,muted),lp(MATCH,WRAP,0,8))
+        val nextReminder = Scheduler.nextTrigger(this)
+        val nextReminderLabel = when {
+            !store.remindersOn -> "Reminders are off"
+            nextReminder != null -> DateFormat.getTimeFormat(this).format(Date(nextReminder.at))
+            done >= plan.glasses -> "Daily goal reached"
+            else -> "No more reminders scheduled"
+        }
+        box.addView(pair("Next reminder", nextReminderLabel, if(nextReminder == null) muted else accent),lp(MATCH,WRAP,0,8))
+        val today = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY,0);set(Calendar.MINUTE,0);set(Calendar.SECOND,0);set(Calendar.MILLISECOND,0)
+        }.timeInMillis
+        val reminderStatuses = store.reminderEvents().filter { it.deliveredAt >= today }.sortedBy { it.deliveredAt }
+        if (reminderStatuses.isNotEmpty()) {
+            box.addView(label("TODAY'S REMINDERS",12f,muted),lp(MATCH,WRAP,0,10))
+            val markers = LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL }
+            reminderStatuses.forEachIndexed { index, reminder ->
+                val color = when {
+                    reminder.respondedAt != null -> green
+                    reminder.ignoredAt != null -> ignoredRed
+                    else -> accent
+                }
+                markers.addView(label("●",20f,color).apply {
+                    contentDescription = when {
+                        reminder.respondedAt != null -> "Reminder ${index+1}: answered"
+                        reminder.ignoredAt != null -> "Reminder ${index+1}: ignored"
+                        else -> "Reminder ${index+1}: awaiting response"
+                    }
+                    gravity=Gravity.CENTER
+                },LinearLayout.LayoutParams(0,WRAP,1f))
+            }
+            box.addView(markers,lp(MATCH,WRAP,0,2))
+            box.addView(label("Answered · Ignored · Awaiting response",11f,muted),lp(MATCH,WRAP,0,2))
+        }
         val actions=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
         actions.addView(button("I drank a glass",true){store.addDrink(store.glassMl);Scheduler.scheduleNext(this@MainActivity);Notifier.dismiss(this@MainActivity);showTab(0)},LinearLayout.LayoutParams(0,WRAP,2f))
         actions.addView(button("Undo",false){store.addGlasses(-1);showTab(0)},LinearLayout.LayoutParams(0,WRAP,1f).apply{leftMargin=dp(8)})
