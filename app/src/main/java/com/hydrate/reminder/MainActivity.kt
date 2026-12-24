@@ -35,7 +35,7 @@ private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 class MainActivity : Activity() {
     private lateinit var store: Store
     private lateinit var root: LinearLayout
-    private lateinit var content: FrameLayout
+    private lateinit var content: TabSwipeFrameLayout
     private lateinit var title: TextView
     private lateinit var age: EditText
     private lateinit var height: EditText
@@ -128,11 +128,54 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 23) window.decorView.systemUiVisibility = if (dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
     }
 
+    private inner class TabSwipeFrameLayout(context:Context) : FrameLayout(context) {
+        private var downX=0f
+        private var downY=0f
+        private var startedOnChart=false
+
+        override fun dispatchTouchEvent(event:MotionEvent):Boolean {
+            if(event.action==MotionEvent.ACTION_DOWN) {
+                downX=event.x
+                downY=event.y
+                startedOnChart=touchStartedOnPeriodChart(event.x,event.y)
+            }
+            val handled=super.dispatchTouchEvent(event)
+            if(event.action==MotionEvent.ACTION_UP&&!startedOnChart) {
+                val dx=event.x-downX
+                val dy=event.y-downY
+                if(kotlin.math.abs(dx)>dp(70)&&kotlin.math.abs(dx)>kotlin.math.abs(dy)*1.3f) {
+                    val next=if(dx<0) (tab+1).coerceAtMost(3) else (tab-1).coerceAtLeast(0)
+                    if(next!=tab) post { showTab(next) }
+                }
+            }
+            return handled
+        }
+
+        private fun touchStartedOnPeriodChart(x:Float,y:Float):Boolean {
+            val scroll=if(childCount>0)getChildAt(0) as? ScrollView else null
+            val container=scroll?.getChildAt(0) as? ViewGroup ?: return false
+            val origin=IntArray(2)
+            getLocationOnScreen(origin)
+            fun containsChart(view:View):Boolean {
+                if(view.tag=="period-chart") {
+                    val location=IntArray(2)
+                    view.getLocationOnScreen(location)
+                    val localX=location[0]-origin[0]
+                    val localY=location[1]-origin[1]
+                    return x>=localX&&x<=localX+view.width&&y>=localY&&y<=localY+view.height
+                }
+                if(view is ViewGroup) for(i in 0 until view.childCount) if(containsChart(view.getChildAt(i))) return true
+                return false
+            }
+            return containsChart(container)
+        }
+    }
+
     private fun shell() {
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
         title = label("Hydration",24f,fg).apply { setTypeface(null,Typeface.BOLD) }
         root.addView(title,lp(MATCH,WRAP,20,14,20,10))
-        content = FrameLayout(this)
+        content = TabSwipeFrameLayout(this)
         root.addView(content,LinearLayout.LayoutParams(MATCH,0,1f))
         val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(panel) }
         listOf("Home","History","Statistics","Settings").forEachIndexed { i,s ->
@@ -276,7 +319,7 @@ class MainActivity : Activity() {
         c.addView(section("Water consumed"))
         c.addView(label("Total: "+volumeLabel(intake.sumOf{it.ml})+" · "+intake.size+" drinking events",13f,muted),lp(MATCH,WRAP,0,0,0,6))
         val barScroll=HorizontalScrollView(this).apply{isHorizontalScrollBarEnabled=false;setFillViewport(true);setBackgroundColor(bg)}
-        val barChart=BarChart(this,barValues,barLabels,muted,accent,dividerColor,bg)
+        val barChart=BarChart(this,barValues,barLabels,muted,accent,dividerColor,bg).apply{tag="period-chart"}
         attachPeriodSwipe(barScroll)
         barScroll.addView(barChart,ViewGroup.LayoutParams(dp((resources.displayMetrics.widthPixels/resources.displayMetrics.density).toInt()-40),dp(225)))
         c.addView(barScroll,lp(MATCH,dp(225),0,0,0,18))
@@ -284,7 +327,7 @@ class MainActivity : Activity() {
         c.addView(label("Average water intake per day, grouped by the selected period. Reminder response markers are shown on the same timeline.",13f,muted),lp(MATCH,WRAP,0,0,0,8))
         val timelineScroll=HorizontalScrollView(this).apply{isHorizontalScrollBarEnabled=false;setFillViewport(true);setBackgroundColor(bg)}
         val averages=averageBuckets(from,to,intake)
-        val rhythmChart=AverageLineChart(this,averages.first,averages.second,reminders,from,to,muted,accent,green,orange,dividerColor,bg)
+        val rhythmChart=AverageLineChart(this,averages.first,averages.second,reminders,from,to,muted,accent,green,orange,dividerColor,bg).apply{tag="period-chart"}
         attachPeriodSwipe(timelineScroll)
         timelineScroll.addView(rhythmChart,ViewGroup.LayoutParams(dp((resources.displayMetrics.widthPixels/resources.displayMetrics.density).toInt()-40),dp(250)))
         c.addView(timelineScroll,lp(MATCH,dp(250),0,0,0,8))
