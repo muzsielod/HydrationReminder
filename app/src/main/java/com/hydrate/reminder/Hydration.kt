@@ -3,6 +3,7 @@ package com.hydrate.reminder
 import android.content.Context
 import android.text.format.DateFormat
 import java.util.Calendar
+import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
