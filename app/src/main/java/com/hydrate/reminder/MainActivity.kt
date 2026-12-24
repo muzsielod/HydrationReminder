@@ -51,6 +51,7 @@ class MainActivity : Activity() {
     private var period = 0
     private var periodOffset = 0
     private var periodInitialized = false
+    private var statisticsScrollY = 0
     private var receiverRegistered = false
     private var dark = false
     private var bg = 0
@@ -157,6 +158,9 @@ class MainActivity : Activity() {
     }
 
     private fun showTab(i:Int) {
+        if(tab==2&&content.childCount>0) {
+            statisticsScrollY=(content.getChildAt(0) as? ScrollView)?.scrollY?:statisticsScrollY
+        }
         tab=i
         title.text=listOf("Hydration","History","Statistics","Settings")[i]
         content.removeAllViews()
@@ -165,6 +169,7 @@ class MainActivity : Activity() {
         scroll.addView(c,ViewGroup.LayoutParams(MATCH,WRAP))
         when(i){0->home(c);1->history(c);2->statistics(c);else->settings(c)}
         content.addView(scroll,FrameLayout.LayoutParams(MATCH,MATCH))
+        if(i==2) scroll.post { scroll.scrollTo(0,statisticsScrollY) }
         updateNav()
     }
 
