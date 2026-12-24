@@ -8,7 +8,7 @@ import java.util.Calendar
 import java.util.Locale
 
 data class IntakeEvent(val id:String,val at:Long,val ml:Int,val units:Int,val source:String)
-data class ReminderEvent(val id:String,val deliveredAt:Long,val respondedAt:Long?)
+data class ReminderEvent(val id:String,val deliveredAt:Long,val respondedAt:Long?,val ignoredAt:Long?=null)
 data class DailyIntake(val date:String,val ml:Int)
 
 class Store(context:Context) {
@@ -32,11 +32,11 @@ class Store(context:Context) {
     }
     private fun readReminders():MutableList<ReminderEvent> {
         val out=mutableListOf<ReminderEvent>(); val a=try{JSONArray(p.getString(RKEY,"[]"))}catch(_:Exception){JSONArray()}
-        for(i in 0 until a.length()){val o=a.optJSONObject(i)?:continue;out.add(ReminderEvent(o.optString("id"),o.optLong("deliveredAt"),if(o.isNull("respondedAt"))null else o.optLong("respondedAt")))}
+        for(i in 0 until a.length()){val o=a.optJSONObject(i)?:continue;out.add(ReminderEvent(o.optString("id"),o.optLong("deliveredAt"),if(o.isNull("respondedAt"))null else o.optLong("respondedAt"),if(!o.has("ignoredAt")||o.isNull("ignoredAt"))null else o.optLong("ignoredAt")))}
         return out
     }
     private fun saveEvents(items:List<IntakeEvent>){val a=JSONArray();items.sortedBy{it.at}.takeLast(MAX).forEach{a.put(JSONObject().put("id",it.id).put("at",it.at).put("ml",it.ml).put("units",it.units).put("source",it.source))};p.edit().putString(EKEY,a.toString()).apply()}
-    private fun saveReminders(items:List<ReminderEvent>){val a=JSONArray();items.sortedBy{it.deliveredAt}.takeLast(MAX).forEach{a.put(JSONObject().put("id",it.id).put("deliveredAt",it.deliveredAt).put("respondedAt",it.respondedAt?:JSONObject.NULL))};p.edit().putString(RKEY,a.toString()).apply()}
+    private fun saveReminders(items:List<ReminderEvent>){val a=JSONArray();items.sortedBy{it.deliveredAt}.takeLast(MAX).forEach{a.put(JSONObject().put("id",it.id).put("deliveredAt",it.deliveredAt).put("respondedAt",it.respondedAt?:JSONObject.NULL).put("ignoredAt",it.ignoredAt?:JSONObject.NULL))};p.edit().putString(RKEY,a.toString()).apply()}
     private fun dateKey(at:Long):String {val c=Calendar.getInstance().apply{timeInMillis=at};return String.format(Locale.US,"%04d-%02d-%02d",c.get(Calendar.YEAR),c.get(Calendar.MONTH)+1,c.get(Calendar.DAY_OF_MONTH))}
     private fun dateKey(c:Calendar)=String.format(Locale.US,"%04d-%02d-%02d",c.get(Calendar.YEAR),c.get(Calendar.MONTH)+1,c.get(Calendar.DAY_OF_MONTH))
     private fun migrateLegacy(){
@@ -55,7 +55,8 @@ class Store(context:Context) {
     fun drankToday()=readEvents().filter{dateKey(it.at)==dateKey(System.currentTimeMillis())}.sumOf{it.units}
     fun drankMlToday()=intakeForDate(dateKey(System.currentTimeMillis()))
     fun intakeForDate(date:String)=readEvents().filter{dateKey(it.at)==date}.sumOf{it.ml}
-    fun recordReminder(id:String=System.currentTimeMillis().toString()):String{val a=readReminders();if(a.none{it.id==id}){a.add(ReminderEvent(id,System.currentTimeMillis(),null));saveReminders(a)};return id}
+    fun recordReminder(id:String=System.currentTimeMillis().toString()):String{val now=System.currentTimeMillis();val a=readReminders().map{if(it.respondedAt==null&&it.ignoredAt==null)it.copy(ignoredAt=now)else it}.toMutableList();if(a.none{it.id==id})a.add(ReminderEvent(id,now,null));saveReminders(a);return id}
+    fun ignoreReminder(id:String?){if(id.isNullOrBlank())return;val a=readReminders();val target=a.firstOrNull{it.id==id}?:return;if(target.respondedAt==null&&target.ignoredAt==null)saveReminders(a.map{if(it.id==id)it.copy(ignoredAt=System.currentTimeMillis())else it})}
     fun respondToReminder(id:String?,ml:Int){val a=readReminders();val target=if(id.isNullOrBlank())a.lastOrNull{it.respondedAt==null}else a.firstOrNull{it.id==id};if(target!=null&&target.respondedAt==null){val now=System.currentTimeMillis();saveReminders(a.map{if(it.id==target.id)it.copy(respondedAt=now)else it});addDrink(ml,1,"notification")}else if(target==null)addDrink(ml,1,"notification")}
     fun dailyTotals(days:Int):List<DailyIntake>{
         val byDate=readEvents().groupBy { dateKey(it.at) }.mapValues { entry -> entry.value.sumOf { it.ml } }
@@ -75,7 +76,7 @@ class Store(context:Context) {
         val root=JSONObject().put("format","HydrationReminderBackup").put("version",2).put("exportedAt",System.currentTimeMillis())
         root.put("settings",JSONObject().put("age",age).put("heightCm",heightCm.toDouble()).put("weightKg",weightKg.toDouble()).put("glassMl",glassMl).put("startMin",startMin).put("endMin",endMin).put("remindersOn",remindersOn).put("darkMode",darkMode))
         val ev=JSONArray();readEvents().forEach{ev.put(JSONObject().put("id",it.id).put("at",it.at).put("ml",it.ml).put("units",it.units).put("source",it.source))};root.put("intakeEvents",ev)
-        val rv=JSONArray();readReminders().forEach{rv.put(JSONObject().put("id",it.id).put("deliveredAt",it.deliveredAt).put("respondedAt",it.respondedAt?:JSONObject.NULL))};root.put("reminderEvents",rv)
+        val rv=JSONArray();readReminders().forEach{rv.put(JSONObject().put("id",it.id).put("deliveredAt",it.deliveredAt).put("respondedAt",it.respondedAt?:JSONObject.NULL).put("ignoredAt",it.ignoredAt?:JSONObject.NULL))};root.put("reminderEvents",rv)
         return root.toString(2)
     }
     fun restoreBackup(json:String):Int{
@@ -84,7 +85,7 @@ class Store(context:Context) {
         val all=readEvents();val ids=all.map{it.id}.toMutableSet();val incoming=root.optJSONArray("intakeEvents")?:JSONArray();var added=0
         for(i in 0 until incoming.length()){val o=incoming.optJSONObject(i)?:continue;val id=o.optString("id");if(id.isBlank()||id in ids)continue;all.add(IntakeEvent(id,o.optLong("at"),o.optInt("ml"),o.optInt("units",1),o.optString("source","manual")));ids.add(id);added++};saveEvents(all)
         val old=readReminders();val rids=old.map{it.id}.toMutableSet();val rin=root.optJSONArray("reminderEvents")?:JSONArray()
-        for(i in 0 until rin.length()){val o=rin.optJSONObject(i)?:continue;val id=o.optString("id");if(id.isBlank()||id in rids)continue;old.add(ReminderEvent(id,o.optLong("deliveredAt"),if(o.isNull("respondedAt"))null else o.optLong("respondedAt")));rids.add(id)};saveReminders(old)
+        for(i in 0 until rin.length()){val o=rin.optJSONObject(i)?:continue;val id=o.optString("id");if(id.isBlank()||id in rids)continue;old.add(ReminderEvent(id,o.optLong("deliveredAt"),if(o.isNull("respondedAt"))null else o.optLong("respondedAt"),if(!o.has("ignoredAt")||o.isNull("ignoredAt"))null else o.optLong("ignoredAt")));rids.add(id)};saveReminders(old)
         return added
     }
     companion object{private const val EKEY="intake_events_v2";private const val RKEY="reminder_events_v2";private const val MAX=20000}
