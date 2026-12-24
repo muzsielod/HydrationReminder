@@ -26,6 +26,7 @@ class ReminderDismissReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (!intent.getBooleanExtra(DrinkReceiver.EXTRA_IS_TEST, false)) {
             Store(context).ignoreReminder(intent.getStringExtra(DrinkReceiver.EXTRA_EVENT_ID))
+            context.sendBroadcast(Intent(DrinkReceiver.ACTION_REMINDER_STATUS_CHANGED).setPackage(context.packageName))
         }
     }
 }
@@ -33,6 +34,7 @@ class ReminderDismissReceiver : BroadcastReceiver() {
 class DrinkReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_DRINK_LOGGED = "com.hydrate.reminder.ACTION_DRINK_LOGGED"
+        const val ACTION_REMINDER_STATUS_CHANGED = "com.hydrate.reminder.ACTION_REMINDER_STATUS_CHANGED"
         const val EXTRA_TOTAL = "total"
         const val EXTRA_EVENT_ID = "event_id"
         const val EXTRA_GLASS_ML = "glass_ml"
