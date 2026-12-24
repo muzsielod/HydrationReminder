@@ -19,6 +19,7 @@ import android.text.InputType
 import android.text.format.DateFormat
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
@@ -235,12 +236,7 @@ class MainActivity : Activity() {
         }
         c.addView(summary,lp(MATCH,WRAP,0,0,0,14))
         c.addView(section("Consumption trends"))
-        val navigation=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
-        navigation.addView(button("‹",false){if(periodOffset>-120){periodOffset--;showTab(2)}},lp(dp(52),WRAP))
-        val periodName=label(periodTitle(),15f,fg).apply{gravity=Gravity.CENTER;setTypeface(null,Typeface.BOLD)}
-        navigation.addView(periodName,LinearLayout.LayoutParams(0,WRAP,1f))
-        navigation.addView(button("›",false){if(periodOffset<0){periodOffset++;showTab(2)}},lp(dp(52),WRAP))
-        c.addView(navigation,lp(MATCH,WRAP,0,4,0,8))
+        c.addView(label(periodTitle(),16f,fg).apply{gravity=Gravity.CENTER;setTypeface(null,Typeface.BOLD)},lp(MATCH,WRAP,0,4,0,8))
         val selectors=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
         listOf("Week","Month","Year").forEachIndexed{i,name->
             selectors.addView(button(name,i==period){period=i;periodOffset=0;showTab(2)},LinearLayout.LayoutParams(0,WRAP,1f).apply{if(i>0)leftMargin=dp(4)})
@@ -252,16 +248,14 @@ class MainActivity : Activity() {
         val (barValues,barLabels)=trendBuckets(from,to,intake)
         c.addView(section("Water consumed"))
         c.addView(label("Total: "+volumeLabel(intake.sumOf{it.ml})+" · "+intake.size+" drinking events",13f,muted),lp(MATCH,WRAP,0,0,0,6))
-        val barScroll=HorizontalScrollView(this).apply{isHorizontalScrollBarEnabled=true;setBackgroundColor(bg)}
-        val chartWidth=when(period){0->720;1->max(900,barValues.size*34);else->1200}
-        barScroll.addView(BarChart(this,barValues,barLabels,muted,accent,dividerColor,bg),ViewGroup.LayoutParams(dp(chartWidth),dp(225)))
+        val barScroll=HorizontalScrollView(this).apply{isHorizontalScrollBarEnabled=false;setBackgroundColor(bg);attachPeriodSwipe(this)}
+        barScroll.addView(BarChart(this,barValues,barLabels,muted,accent,dividerColor,bg),ViewGroup.LayoutParams(MATCH,dp(225)))
         c.addView(barScroll,lp(MATCH,dp(225),0,0,0,18))
         c.addView(section("Drinking rhythm"))
         c.addView(label("Average water intake per day, grouped by the selected period. Reminder response markers are shown on the same timeline.",13f,muted),lp(MATCH,WRAP,0,0,0,8))
-        val timelineScroll=HorizontalScrollView(this).apply{isHorizontalScrollBarEnabled=true;setBackgroundColor(bg)}
-        val timelineWidth=when(period){0->720;1->max(900,barValues.size*34);else->1200}
+        val timelineScroll=HorizontalScrollView(this).apply{isHorizontalScrollBarEnabled=false;setBackgroundColor(bg);attachPeriodSwipe(this)}
         val averages=averageBuckets(from,to,intake)
-        timelineScroll.addView(AverageLineChart(this,averages.first,averages.second,reminders,from,to,muted,accent,green,orange,dividerColor,bg),ViewGroup.LayoutParams(dp(timelineWidth),dp(250)))
+        timelineScroll.addView(AverageLineChart(this,averages.first,averages.second,reminders,from,to,muted,accent,green,orange,dividerColor,bg),ViewGroup.LayoutParams(MATCH,dp(250)))
         c.addView(timelineScroll,lp(MATCH,dp(250),0,0,0,8))
         val legend=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
         legend.addView(label("● Average intake",12f,accent),LinearLayout.LayoutParams(0,WRAP,1f))
@@ -269,6 +263,26 @@ class MainActivity : Activity() {
         legend.addView(label("● No response",12f,orange),LinearLayout.LayoutParams(0,WRAP,1f))
         c.addView(legend,lp(MATCH,WRAP,0,4,0,12))
         if(intake.isEmpty()&&reminders.isEmpty())c.addView(label("No intake or reminder events in this period yet.",14f,muted))
+    }
+
+    private fun attachPeriodSwipe(view:View) {
+        var downX=0f
+        var downY=0f
+        view.setOnTouchListener { _,event ->
+            when(event.action){
+                MotionEvent.ACTION_DOWN->{downX=event.x;downY=event.y;false}
+                MotionEvent.ACTION_UP->{
+                    val dx=event.x-downX
+                    val dy=event.y-downY
+                    if(kotlin.math.abs(dx)>dp(55)&&kotlin.math.abs(dx)>kotlin.math.abs(dy)*1.25f){
+                        if(dx<0&&periodOffset>-120){periodOffset--;showTab(2);true}
+                        else if(dx>0&&periodOffset<0){periodOffset++;showTab(2);true}
+                        else false
+                    } else false
+                }
+                else->false
+            }
+        }
     }
 
     private fun periodBounds():Pair<Long,Long>{
@@ -456,18 +470,6 @@ class MainActivity : Activity() {
                 p.color=labelColor;p.textSize=dp(10f);p.textAlign=Paint.Align.CENTER
                 canvas.drawText(labels.getOrNull(index)?: "",x+barWidth/2,height-dp(8f),p)
             }
-            // Reminder markers sit in a separate bottom lane; unanswered reminders are not treated as zero intake.
-            val span=(to-from).toDouble().coerceAtLeast(1.0)
-            reminders.forEach{r->
-                val at=if(r.respondedAt!=null)r.respondedAt!! else r.deliveredAt
-                val x=left+(((at-from).toDouble()/span).coerceIn(0.0,1.0).toFloat()*w)
-                val y=bottom+dp(16f)
-                p.color=if(r.respondedAt!=null)answeredColor else missedColor
-                if(r.respondedAt!=null)canvas.drawCircle(x,y,dp(4f),p) else {
-                    val tri=android.graphics.Path().apply{moveTo(x,y-dp(4f));lineTo(x-dp(4f),y+dp(4f));lineTo(x+dp(4f),y+dp(4f));close()}
-                    canvas.drawPath(tri,p)
-                }
-            }
             p.color=labelColor;p.textSize=dp(9f);p.textAlign=Paint.Align.RIGHT
             canvas.drawText(if(maxValue>=1000)String.format(Locale.getDefault(),"%.1f L",maxValue/1000f) else maxValue.toInt().toString()+" ml",left-dp(5f),top+dp(4f),p)
         }
@@ -495,6 +497,18 @@ class MainActivity : Activity() {
                 val v=values[i]
                 canvas.drawText(if(v>=1000)String.format(Locale.getDefault(),"%.1fL",v/1000f) else v.toInt().toString(),pt.first,pt.second-dp(10f),p)
                 canvas.drawText(labels.getOrNull(i)?: "",pt.first,height-dp(10f),p)
+            }
+            // Reminder markers share the timeline: answered at response time, missed at delivery time.
+            val span=(to-from).toDouble().coerceAtLeast(1.0)
+            reminders.forEach{r->
+                val at=r.respondedAt?:r.deliveredAt
+                val x=left+(((at-from).toDouble()/span).coerceIn(0.0,1.0).toFloat()*w)
+                val y=height-dp(25f)
+                p.color=if(r.respondedAt!=null)answeredColor else missedColor
+                if(r.respondedAt!=null)canvas.drawCircle(x,y,dp(4f),p) else {
+                    val tri=android.graphics.Path().apply{moveTo(x,y-dp(4f));lineTo(x-dp(4f),y+dp(4f));lineTo(x+dp(4f),y+dp(4f));close()}
+                    canvas.drawPath(tri,p)
+                }
             }
             p.color=labelColor;p.textSize=dp(9f);p.textAlign=Paint.Align.RIGHT
             canvas.drawText(if(maxValue>=1000)String.format(Locale.getDefault(),"%.1f L",maxValue/1000f) else maxValue.toInt().toString()+" ml",left-dp(5f),top+dp(4f),p)
