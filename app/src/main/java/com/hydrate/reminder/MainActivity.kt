@@ -201,6 +201,7 @@ class MainActivity : Activity() {
     }
 
     private fun showTab(i:Int) {
+        val previousTab=tab
         if(tab==2&&content.childCount>0) {
             statisticsScrollY=(content.getChildAt(0) as? ScrollView)?.scrollY?:statisticsScrollY
         }
@@ -214,6 +215,41 @@ class MainActivity : Activity() {
         content.addView(scroll,FrameLayout.LayoutParams(MATCH,MATCH))
         if(i==2) scroll.post { scroll.scrollTo(0,statisticsScrollY) }
         updateNav()
+        if(previousTab!=i) {
+            content.animate().cancel()
+            content.alpha=0f
+            content.translationX=dp(if(i>previousTab) 18 else -18).toFloat()
+            content.animate().alpha(1f).translationX(0f).setDuration(190L).start()
+        } else {
+            content.alpha=1f
+            content.translationX=0f
+        }
+    }
+
+    private fun animateChartIn(view:View) {
+        view.alpha=0f
+        view.translationY=dp(8).toFloat()
+        view.post {
+            view.animate().alpha(1f).translationY(0f).setDuration(220L).start()
+        }
+    }
+
+    private fun applyThemeFromSettings(enabled:Boolean) {
+        val ageValue=if(::age.isInitialized)age.text.toString() else ""
+        val heightValue=if(::height.isInitialized)height.text.toString() else ""
+        val weightValue=if(::weight.isInitialized)weight.text.toString() else ""
+        val glassValue=if(::glass.isInitialized)glass.text.toString() else ""
+        val remindersValue=if(::reminders.isInitialized)reminders.isChecked else store.remindersOn
+        store.darkMode=enabled
+        palette()
+        shell()
+        showTab(3)
+        age.setText(ageValue)
+        height.setText(heightValue)
+        weight.setText(weightValue)
+        glass.setText(glassValue)
+        reminders.isChecked=remindersValue
+        updatePreview()
     }
 
     private fun home(c:LinearLayout) {
@@ -323,6 +359,7 @@ class MainActivity : Activity() {
         attachPeriodSwipe(barScroll)
         barScroll.addView(barChart,ViewGroup.LayoutParams(dp((resources.displayMetrics.widthPixels/resources.displayMetrics.density).toInt()-40),dp(225)))
         c.addView(barScroll,lp(MATCH,dp(225),0,0,0,18))
+        animateChartIn(barScroll)
         c.addView(section("Drinking rhythm"))
         c.addView(label("Average water intake per day, grouped by the selected period. Reminder response markers are shown on the same timeline.",13f,muted),lp(MATCH,WRAP,0,0,0,8))
         val timelineScroll=HorizontalScrollView(this).apply{isHorizontalScrollBarEnabled=false;setFillViewport(true);setBackgroundColor(bg)}
@@ -331,6 +368,7 @@ class MainActivity : Activity() {
         attachPeriodSwipe(timelineScroll)
         timelineScroll.addView(rhythmChart,ViewGroup.LayoutParams(dp((resources.displayMetrics.widthPixels/resources.displayMetrics.density).toInt()-40),dp(250)))
         c.addView(timelineScroll,lp(MATCH,dp(250),0,0,0,8))
+        animateChartIn(timelineScroll)
         val legend=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
         legend.addView(label("● Average intake",12f,accent),LinearLayout.LayoutParams(0,WRAP,1f))
         legend.addView(label("● Reminder answered",12f,green),LinearLayout.LayoutParams(0,WRAP,1f))
@@ -418,7 +456,7 @@ class MainActivity : Activity() {
 
     private fun settings(c:LinearLayout) {
         c.addView(section("Appearance"))
-        c.addView(Switch(this).apply{text="Dark mode";setTextColor(fg);isChecked=store.darkMode;setOnCheckedChangeListener{_,v->store.darkMode=v;recreate()}},lp(MATCH,WRAP,0,4,0,16))
+        c.addView(Switch(this).apply{text="Dark mode";setTextColor(fg);isChecked=store.darkMode;setOnCheckedChangeListener{_,v->applyThemeFromSettings(v)}},lp(MATCH,WRAP,0,4,0,16))
         c.addView(section("Personal details"))
         val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
         age=input("years",false);height=input("cm",true);weight=input("kg",true)
