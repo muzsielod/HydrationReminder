@@ -50,7 +50,7 @@ class Store(context:Context) {
     fun intakeEvents()=readEvents().sortedByDescending{it.at}
     fun reminderEvents()=readReminders().sortedByDescending{it.deliveredAt}
     fun addDrink(ml:Int,units:Int=1,source:String="manual"){if(ml<=0||units<=0)return;val a=readEvents();a.add(IntakeEvent("${System.currentTimeMillis()}-${a.size}",System.currentTimeMillis(),ml,units,source));saveEvents(a)}
-    fun addGlasses(delta:Int):Int{if(delta>0)addDrink(glassMl,delta,"manual")else if(delta<0)undoLastManual();return drankToday()}
+    fun addGlasses(delta:Int):Int{if(delta>0)addDrink(glassMl*delta,delta,"manual")else if(delta<0)undoLastManual();return drankToday()}
     private fun undoLastManual(){val a=readEvents();val last=a.filter{it.source=="manual"}.maxByOrNull{it.at}?:return;a.removeAll{it.id==last.id};saveEvents(a)}
     fun drankToday()=readEvents().filter{dateKey(it.at)==dateKey(System.currentTimeMillis())}.sumOf{it.units}
     fun drankMlToday()=intakeForDate(dateKey(System.currentTimeMillis()))
