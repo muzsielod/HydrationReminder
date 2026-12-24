@@ -256,34 +256,19 @@ class MainActivity : Activity() {
         val chartWidth=when(period){0->720;1->max(900,barValues.size*34);else->1200}
         barScroll.addView(BarChart(this,barValues,barLabels,muted,accent,dividerColor,bg),ViewGroup.LayoutParams(dp(chartWidth),dp(225)))
         c.addView(barScroll,lp(MATCH,dp(225),0,0,0,18))
-        c.addView(section("Drinking rhythm & reminder responses"))
-        c.addView(label("Each dot is a logged drink, connected in time order. Orange markers show reminders with no response. A missed reminder does not prove that no water was consumed.",13f,muted),lp(MATCH,WRAP,0,0,0,8))
+        c.addView(section("Drinking rhythm"))
+        c.addView(label("Average water intake per day, grouped by the selected period. Reminder response markers are shown on the same timeline.",13f,muted),lp(MATCH,WRAP,0,0,0,8))
         val timelineScroll=HorizontalScrollView(this).apply{isHorizontalScrollBarEnabled=true;setBackgroundColor(bg)}
-        val timelineWidth=when(period){0->900;1->max(1100,Calendar.getInstance().getActualMaximum(Calendar.DAY_OF_MONTH)*38);else->1600}
-        timelineScroll.addView(TimelineChart(this,intake,reminders,from,to,muted,accent,green,orange,dividerColor,bg),ViewGroup.LayoutParams(dp(timelineWidth),dp(250)))
+        val timelineWidth=when(period){0->720;1->max(900,barValues.size*34);else->1200}
+        val averages=averageBuckets(from,to,intake)
+        timelineScroll.addView(AverageLineChart(this,averages.first,averages.second,muted,accent,green,orange,dividerColor,bg),ViewGroup.LayoutParams(dp(timelineWidth),dp(250)))
         c.addView(timelineScroll,lp(MATCH,dp(250),0,0,0,8))
         val legend=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
-        legend.addView(label("● Drinks",12f,accent),LinearLayout.LayoutParams(0,WRAP,1f))
+        legend.addView(label("● Average intake",12f,accent),LinearLayout.LayoutParams(0,WRAP,1f))
         legend.addView(label("● Reminder answered",12f,green),LinearLayout.LayoutParams(0,WRAP,1f))
         legend.addView(label("● No response",12f,orange),LinearLayout.LayoutParams(0,WRAP,1f))
         c.addView(legend,lp(MATCH,WRAP,0,4,0,12))
         if(intake.isEmpty()&&reminders.isEmpty())c.addView(label("No intake or reminder events in this period yet.",14f,muted))
-        c.addView(section("Period details"))
-        if(intake.isEmpty())c.addView(label("No drinks logged in this period.",13f,muted))
-        intake.forEach { e ->
-            val stamp=SimpleDateFormat(if(period==0)"EEE HH:mm" else "d MMM, HH:mm",Locale.getDefault()).format(Date(e.at))
-            c.addView(pair(stamp,volumeLabel(e.ml),if(e.source=="notification")green else fg))
-        }
-        val missed=reminders.filter{it.respondedAt==null}
-        if(missed.isNotEmpty()){
-            c.addView(section("Reminders without a response"))
-            missed.forEach { e ->
-                val stamp=SimpleDateFormat("d MMM, HH:mm",Locale.getDefault()).format(Date(e.deliveredAt))
-                c.addView(pair(stamp,"No response",orange))
-            }
-        }
-        val answered=reminders.count{it.respondedAt!=null}
-        c.addView(label(reminders.size.toString()+" reminders · "+answered+" answered · "+(reminders.size-answered)+" without response",12f,muted),lp(MATCH,WRAP,0,10))
     }
 
     private fun periodBounds():Pair<Long,Long>{
@@ -317,6 +302,17 @@ class MainActivity : Activity() {
             0->{repeat(7){val dayStart=c.timeInMillis;c.add(Calendar.DAY_OF_YEAR,1);values.add(events.filter{it.at>=dayStart&&it.at<c.timeInMillis}.sumOf{it.ml});labels.add(SimpleDateFormat("EE",Locale.getDefault()).format(Date(dayStart)))}}
             1->{while(c.timeInMillis<to){val dayStart=c.timeInMillis;c.add(Calendar.DAY_OF_YEAR,1);values.add(events.filter{it.at>=dayStart&&it.at<c.timeInMillis}.sumOf{it.ml});labels.add((values.size).toString())}}
             else->{repeat(12){val monthStart=c.timeInMillis;c.add(Calendar.MONTH,1);values.add(events.filter{it.at>=monthStart&&it.at<c.timeInMillis}.sumOf{it.ml});labels.add(SimpleDateFormat("MMM",Locale.getDefault()).format(Date(monthStart)))}}
+        }
+        return values to labels
+    }
+
+    private fun averageBuckets(from:Long,to:Long,events:List<IntakeEvent>):Pair<List<Float>,List<String>>{
+        val c=Calendar.getInstance().apply{timeInMillis=from}
+        val values=mutableListOf<Float>();val labels=mutableListOf<String>()
+        when(period){
+            0->{repeat(7){val start=c.timeInMillis;c.add(Calendar.DAY_OF_YEAR,1);val total=events.filter{it.at>=start&&it.at<c.timeInMillis}.sumOf{it.ml};values.add(total.toFloat());labels.add(SimpleDateFormat("EE",Locale.getDefault()).format(Date(start)))}}
+            1->{while(c.timeInMillis<to){val start=c.timeInMillis;c.add(Calendar.DAY_OF_YEAR,1);val total=events.filter{it.at>=start&&it.at<c.timeInMillis}.sumOf{it.ml};values.add(total.toFloat());labels.add(SimpleDateFormat("d",Locale.getDefault()).format(Date(start)))}}
+            else->{repeat(12){val start=c.timeInMillis;c.add(Calendar.MONTH,1);val days=((c.timeInMillis-start).toDouble()/86400000.0).coerceAtLeast(1.0);val total=events.filter{it.at>=start&&it.at<c.timeInMillis}.sumOf{it.ml};values.add((total/days).toFloat());labels.add(SimpleDateFormat("MMM",Locale.getDefault()).format(Date(start)))}}
         }
         return values to labels
     }
@@ -445,80 +441,54 @@ class MainActivity : Activity() {
         private val p=Paint(Paint.ANTI_ALIAS_FLAG)
         override fun onDraw(canvas:Canvas){
             super.onDraw(canvas);canvas.drawColor(backgroundColor)
-            val left=dp(36f);val right=width-dp(8f);val top=dp(14f);val bottom=height-dp(30f)
+            val left=dp(42f);val right=width-dp(10f);val top=dp(18f);val bottom=height-dp(34f)
+            val plotHeight=bottom-top
             val maxValue=max(500,values.maxOrNull()?:0).toFloat()
-            p.color=gridColor;p.strokeWidth=dp(1f)
-            for(i in 0..4){val y=bottom-(bottom-top)*i/4f;canvas.drawLine(left,y,right,y,p)}
-            val slot=(right-left)/max(1,values.size);val barWidth=slot*.58f
+            p.style=Paint.Style.STROKE;p.color=gridColor;p.strokeWidth=dp(1f)
+            for(i in 0..4){val y=bottom-plotHeight*i/4f;canvas.drawLine(left,y,right,y,p)}
+            val slot=(right-left)/max(1,values.size);val barWidth=(slot*.62f).coerceAtLeast(dp(4f))
+            p.style=Paint.Style.FILL
             values.forEachIndexed{index,value->
-                val h=(bottom-top)*(value/maxValue);val x=left+slot*index+(slot-barWidth)/2
-                p.color=barColor;canvas.drawRoundRect(x,bottom-h,x+barWidth,bottom,dp(4f),dp(4f),p)
+                val h=if(value>0)(plotHeight*(value/maxValue)).coerceAtLeast(dp(3f)) else 0f
+                val x=left+slot*index+(slot-barWidth)/2
+                p.color=barColor
+                if(h>0)canvas.drawRoundRect(x,bottom-h,x+barWidth,bottom,dp(4f),dp(4f),p)
                 p.color=labelColor;p.textSize=dp(10f);p.textAlign=Paint.Align.CENTER
-                canvas.drawText(labels.getOrNull(index)?: "",x+barWidth/2,height-dp(7f),p)
+                canvas.drawText(labels.getOrNull(index)?: "",x+barWidth/2,height-dp(8f),p)
             }
             p.color=labelColor;p.textSize=dp(9f);p.textAlign=Paint.Align.RIGHT
-            canvas.drawText(if(maxValue>=1000)String.format(Locale.getDefault(),"%.1f L",maxValue/1000f) else maxValue.toInt().toString()+" ml",left-dp(4f),top+dp(4f),p)
+            canvas.drawText(if(maxValue>=1000)String.format(Locale.getDefault(),"%.1f L",maxValue/1000f) else maxValue.toInt().toString()+" ml",left-dp(5f),top+dp(4f),p)
         }
         private fun dp(v:Float)=v*resources.displayMetrics.density
     }
 
-    private class TimelineChart(
-        context:Context,
-        private val intake:List<IntakeEvent>,
-        private val reminders:List<ReminderEvent>,
-        private val from:Long,
-        private val to:Long,
-        private val labelColor:Int,
-        private val drinkColor:Int,
-        private val answeredColor:Int,
-        private val missedColor:Int,
-        private val gridColor:Int,
-        private val backgroundColor:Int
-    ):View(context){
+    private class AverageLineChart(context:Context,private val values:List<Float>,private val labels:List<String>,private val labelColor:Int,private val lineColor:Int,private val answeredColor:Int,private val missedColor:Int,private val gridColor:Int,private val backgroundColor:Int):View(context){
         private val p=Paint(Paint.ANTI_ALIAS_FLAG)
         override fun onDraw(canvas:Canvas){
             super.onDraw(canvas);canvas.drawColor(backgroundColor)
-            val left=dp(48f);val right=width-dp(18f);val top=dp(22f);val bottom=height-dp(42f)
-            val chartHeight=bottom-top;val chartWidth=right-left
-            val maxMl=max(500,intake.maxOfOrNull{it.ml}?:0).toFloat()
-            p.color=gridColor;p.strokeWidth=dp(1f)
-            for(i in 0..4){val y=bottom-chartHeight*i/4f;canvas.drawLine(left,y,right,y,p)}
-            p.color=labelColor;p.textSize=dp(10f);p.textAlign=Paint.Align.RIGHT
-            canvas.drawText(if(maxMl>=1000)String.format(Locale.getDefault(),"%.1f L",maxMl/1000f) else maxMl.toInt().toString()+" ml",left-dp(5f),top+dp(4f),p)
-            val span=(to-from).toDouble().coerceAtLeast(1.0)
-            fun x(at:Long)=left+(((at-from).toDouble()/span).coerceIn(0.0,1.0).toFloat()*chartWidth)
-            val ordered=intake.sortedBy{it.at}
-            if(ordered.size>1){
-                p.color=drinkColor;p.strokeWidth=dp(2f);p.style=Paint.Style.STROKE
-                val path=android.graphics.Path()
-                ordered.forEachIndexed{index,e->val px=x(e.at);val py=bottom-(e.ml/maxMl)*chartHeight;if(index==0)path.moveTo(px,py)else path.lineTo(px,py)}
-                canvas.drawPath(path,p);p.style=Paint.Style.FILL
+            val left=dp(46f);val right=width-dp(18f);val top=dp(24f);val bottom=height-dp(42f)
+            val h=bottom-top;val w=right-left;val maxValue=max(500f,values.maxOrNull()?:0f)
+            p.style=Paint.Style.STROKE;p.color=gridColor;p.strokeWidth=dp(1f)
+            for(i in 0..4){val y=bottom-h*i/4f;canvas.drawLine(left,y,right,y,p)}
+            val slot=w/max(1,values.size)
+            val points=values.mapIndexed{i,v->(left+slot*(i+.5f)) to (bottom-(v/maxValue)*h)}
+            if(points.size>1){
+                val path=android.graphics.Path().apply{points.forEachIndexed{i,pt->if(i==0)moveTo(pt.first,pt.second)else lineTo(pt.first,pt.second)}}
+                p.color=lineColor;p.strokeWidth=dp(2.5f);canvas.drawPath(path,p)
             }
-            ordered.forEach{e->
-                val px=x(e.at);val py=bottom-(e.ml/maxMl)*chartHeight
-                p.color=drinkColor;canvas.drawCircle(px,py,dp(5f),p)
+            p.style=Paint.Style.FILL
+            points.forEachIndexed{i,pt->
+                p.color=lineColor;canvas.drawCircle(pt.first,pt.second,dp(5f),p)
                 p.color=labelColor;p.textSize=dp(9f);p.textAlign=Paint.Align.CENTER
-                canvas.drawText(if(e.ml>=1000)String.format(Locale.getDefault(),"%.1fL",e.ml/1000f) else e.ml.toString(),px,py-dp(9f),p)
+                val v=values[i]
+                canvas.drawText(if(v>=1000)String.format(Locale.getDefault(),"%.1fL",v/1000f) else v.toInt().toString(),pt.first,pt.second-dp(10f),p)
+                canvas.drawText(labels.getOrNull(i)?: "",pt.first,height-dp(10f),p)
             }
-            reminders.forEach{r->
-                val responded=r.respondedAt!=null;val px=x(if(responded)r.respondedAt!! else r.deliveredAt)
-                p.color=if(responded)answeredColor else missedColor
-                val cy=bottom-dp(8f);val size=dp(5f)
-                if(responded)canvas.drawCircle(px,cy,size,p)else{
-                    val path=android.graphics.Path().apply{moveTo(px,cy-size);lineTo(px-size,cy+size);lineTo(px+size,cy+size);close()}
-                    canvas.drawPath(path,p)
-                }
-            }
-            val days=when{span>300L*86400000L->12;span>25L*86400000L->minOf(31,((span/86400000L).toInt()+6)/7);else->7}
-            p.color=labelColor;p.textSize=dp(10f);p.textAlign=Paint.Align.CENTER
-            for(i in 0 until days){
-                val fraction=if(days==1)0f else i.toFloat()/days
-                val at=from+(span*fraction).toLong()
-                val cal=Calendar.getInstance().apply{timeInMillis=at}
-                val text=when{span>300L*86400000L->SimpleDateFormat("MMM",Locale.getDefault()).format(Date(at));span>25L*86400000L->SimpleDateFormat("d MMM",Locale.getDefault()).format(Date(at));else->SimpleDateFormat("EEE d",Locale.getDefault()).format(Date(at))}
-                canvas.drawText(text,left+fraction*chartWidth, height-dp(12f),p)
-            }
+            p.color=labelColor;p.textSize=dp(9f);p.textAlign=Paint.Align.RIGHT
+            canvas.drawText(if(maxValue>=1000)String.format(Locale.getDefault(),"%.1f L",maxValue/1000f) else maxValue.toInt().toString()+" ml",left-dp(5f),top+dp(4f),p)
         }
         private fun dp(v:Float)=v*resources.displayMetrics.density
     }
+
+
 }
