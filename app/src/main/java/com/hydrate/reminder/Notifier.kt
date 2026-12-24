@@ -37,6 +37,10 @@ object Notifier {
             .putExtra(DrinkReceiver.EXTRA_IS_TEST, isTest)
         val requestCode = (eventId?.hashCode() ?: 1)
         val drank = PendingIntent.getBroadcast(context, requestCode, actionIntent, flags)
+        val dismissIntent = Intent(context, ReminderDismissReceiver::class.java)
+            .putExtra(DrinkReceiver.EXTRA_EVENT_ID, eventId)
+            .putExtra(DrinkReceiver.EXTRA_IS_TEST, isTest)
+        val dismissed = PendingIntent.getBroadcast(context, requestCode xor 0x40000000, dismissIntent, flags)
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, CHANNEL_ID) else Notification.Builder(context)
         builder.setSmallIcon(R.drawable.ic_stat_drop)
         builder.setContentTitle("Time for a glass of water 💧")
@@ -45,6 +49,7 @@ object Notifier {
         builder.setCategory(Notification.CATEGORY_REMINDER)
         builder.setContentIntent(open)
         builder.setAutoCancel(true)
+        builder.setDeleteIntent(dismissed)
         builder.addAction(0, "I drank it", drank)
         if (Build.VERSION.SDK_INT < 26) { builder.setPriority(Notification.PRIORITY_HIGH); builder.setDefaults(Notification.DEFAULT_ALL) }
         nm.notify(NOTIFICATION_ID, builder.build())
