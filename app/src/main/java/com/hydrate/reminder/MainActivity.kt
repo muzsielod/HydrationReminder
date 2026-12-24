@@ -501,7 +501,7 @@ class MainActivity : Activity() {
                 canvas.drawText(if(e.ml>=1000)String.format(Locale.getDefault(),"%.1fL",e.ml/1000f) else e.ml.toString(),px,py-dp(9f),p)
             }
             reminders.forEach{r->
-                val px=x(r.deliveredAt);val responded=r.respondedAt!=null
+                val responded=r.respondedAt!=null;val px=x(if(responded)r.respondedAt!! else r.deliveredAt)
                 p.color=if(responded)answeredColor else missedColor
                 val cy=bottom-dp(8f);val size=dp(5f)
                 if(responded)canvas.drawCircle(px,cy,size,p)else{
