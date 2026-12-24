@@ -85,12 +85,13 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (!receiverRegistered) {
-            val f = IntentFilter(DrinkReceiver.ACTION_DRINK_LOGGED)
+            val f = IntentFilter(DrinkReceiver.ACTION_DRINK_LOGGED).apply { addAction(DrinkReceiver.ACTION_REMINDER_STATUS_CHANGED) }
             if (Build.VERSION.SDK_INT >= 33) registerReceiver(drinkReceiver, f, Context.RECEIVER_NOT_EXPORTED)
             else registerReceiver(drinkReceiver, f)
             receiverRegistered = true
         }
         Scheduler.scheduleNext(this)
+        if (tab == 0) showTab(0)
     }
 
     override fun onPause() {
