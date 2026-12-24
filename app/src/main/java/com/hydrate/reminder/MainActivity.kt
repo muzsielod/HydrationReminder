@@ -236,10 +236,10 @@ class MainActivity : Activity() {
         c.addView(summary,lp(MATCH,WRAP,0,0,0,14))
         c.addView(section("Consumption trends"))
         val navigation=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
-        navigation.addView(button("‹",false){if(periodOffset<0){periodOffset++;showTab(2)}},lp(dp(52),WRAP))
+        navigation.addView(button("‹",false){if(periodOffset>-120){periodOffset--;showTab(2)}},lp(dp(52),WRAP))
         val periodName=label(periodTitle(),15f,fg).apply{gravity=Gravity.CENTER;setTypeface(null,Typeface.BOLD)}
         navigation.addView(periodName,LinearLayout.LayoutParams(0,WRAP,1f))
-        navigation.addView(button("›",false){if(periodOffset>0){periodOffset--;showTab(2)}},lp(dp(52),WRAP))
+        navigation.addView(button("›",false){if(periodOffset<0){periodOffset++;showTab(2)}},lp(dp(52),WRAP))
         c.addView(navigation,lp(MATCH,WRAP,0,4,0,8))
         val selectors=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
         listOf("Week","Month","Year").forEachIndexed{i,name->
@@ -321,12 +321,7 @@ class MainActivity : Activity() {
         return values to labels
     }
 
-    private fun volumeLabel(ml:Int):String{
-        if(ml<1000)return "$ml ml"
-        val liters=ml/1000.0
-        val formatted=String.format(Locale.getDefault(),"%.2f",liters).trimEnd('0').trimEnd(',', '.')
-        return "$formatted L"
-    }
+    private fun volumeLabel(ml:Int)=formatVolume(ml)
 
     private fun settings(c:LinearLayout) {
         c.addView(section("Appearance"))
