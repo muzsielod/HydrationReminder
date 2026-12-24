@@ -262,7 +262,7 @@ class MainActivity : Activity() {
         val barScroll=HorizontalScrollView(this).apply{isHorizontalScrollBarEnabled=false;setFillViewport(true);setBackgroundColor(bg)}
         val barChart=BarChart(this,barValues,barLabels,muted,accent,dividerColor,bg)
         attachPeriodSwipe(barChart)
-        barScroll.addView(barChart,ViewGroup.LayoutParams(dp(resources.displayMetrics.widthPixels/resources.displayMetrics.density.toIntSafe()-40),dp(225)))
+        barScroll.addView(barChart,ViewGroup.LayoutParams(dp((resources.displayMetrics.widthPixels/resources.displayMetrics.density).toInt()-40),dp(225)))
         c.addView(barScroll,lp(MATCH,dp(225),0,0,0,18))
         c.addView(section("Drinking rhythm"))
         c.addView(label("Average water intake per day, grouped by the selected period. Reminder response markers are shown on the same timeline.",13f,muted),lp(MATCH,WRAP,0,0,0,8))
@@ -270,7 +270,7 @@ class MainActivity : Activity() {
         val averages=averageBuckets(from,to,intake)
         val rhythmChart=AverageLineChart(this,averages.first,averages.second,reminders,from,to,muted,accent,green,orange,dividerColor,bg)
         attachPeriodSwipe(rhythmChart)
-        timelineScroll.addView(rhythmChart,ViewGroup.LayoutParams(dp(resources.displayMetrics.widthPixels/resources.displayMetrics.density.toIntSafe()-40),dp(250)))
+        timelineScroll.addView(rhythmChart,ViewGroup.LayoutParams(dp((resources.displayMetrics.widthPixels/resources.displayMetrics.density).toInt()-40),dp(250)))
         c.addView(timelineScroll,lp(MATCH,dp(250),0,0,0,8))
         val legend=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
         legend.addView(label("● Average intake",12f,accent),LinearLayout.LayoutParams(0,WRAP,1f))
@@ -301,7 +301,6 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun Int.toIntSafe()=this.coerceAtLeast(1)
 
     private fun periodBounds():Pair<Long,Long>{
         val start=Calendar.getInstance().apply{
