@@ -25,7 +25,7 @@ object Notifier {
     }
 
     @Suppress("DEPRECATION")
-    fun showReminder(context: Context, index: Int, total: Int, glassMl: Int, eventId: String? = null) {
+    fun showReminder(context: Context, index: Int, total: Int, glassMl: Int, eventId: String? = null, isTest: Boolean = false) {
         ensureChannel(context)
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         var flags = PendingIntent.FLAG_UPDATE_CURRENT
@@ -34,6 +34,7 @@ object Notifier {
         val actionIntent = Intent(context, DrinkReceiver::class.java)
             .putExtra(DrinkReceiver.EXTRA_EVENT_ID, eventId)
             .putExtra(DrinkReceiver.EXTRA_GLASS_ML, glassMl)
+            .putExtra(DrinkReceiver.EXTRA_IS_TEST, isTest)
         val requestCode = (eventId?.hashCode() ?: 1)
         val drank = PendingIntent.getBroadcast(context, requestCode, actionIntent, flags)
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, CHANNEL_ID) else Notification.Builder(context)
