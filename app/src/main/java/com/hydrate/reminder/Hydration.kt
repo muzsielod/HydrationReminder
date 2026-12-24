@@ -64,3 +64,11 @@ object Hydration {
         return DateFormat.getTimeFormat(context).format(c.time)
     }
 }
+
+
+/** Formats water quantities consistently, switching to litres at 1,000 ml. */
+fun formatVolume(ml:Int):String {
+    if(ml<1000)return "$ml ml"
+    val formatted=String.format(Locale.getDefault(),"%.2f",ml/1000.0).trimEnd('0').trimEnd(',', '.')
+    return "$formatted L"
+}
