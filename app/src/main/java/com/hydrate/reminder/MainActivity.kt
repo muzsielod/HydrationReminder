@@ -50,6 +50,7 @@ class MainActivity : Activity() {
     private var tab = 0
     private var period = 0
     private var periodOffset = 0
+    private var periodInitialized = false
     private var receiverRegistered = false
     private var dark = false
     private var bg = 0
@@ -229,6 +230,16 @@ class MainActivity : Activity() {
     }
 
     private fun statistics(c:LinearLayout) {
+        if(!periodInitialized) {
+            val allIntake=store.intakeEvents()
+            val latestOffset=(0 downTo -120).firstOrNull { offset ->
+                periodOffset=offset
+                val (start,end)=periodBounds()
+                allIntake.any { it.at>=start && it.at<end }
+            }
+            periodOffset=latestOffset?:0
+            periodInitialized=true
+        }
         val summary=card()
         summary.addView(label("AVERAGE DAILY CONSUMPTION",13f,muted))
         listOf(7,30,365).forEachIndexed { i,days ->
@@ -248,14 +259,18 @@ class MainActivity : Activity() {
         val (barValues,barLabels)=trendBuckets(from,to,intake)
         c.addView(section("Water consumed"))
         c.addView(label("Total: "+volumeLabel(intake.sumOf{it.ml})+" · "+intake.size+" drinking events",13f,muted),lp(MATCH,WRAP,0,0,0,6))
-        val barScroll=HorizontalScrollView(this).apply{isHorizontalScrollBarEnabled=false;setBackgroundColor(bg);attachPeriodSwipe(this)}
-        barScroll.addView(BarChart(this,barValues,barLabels,muted,accent,dividerColor,bg),ViewGroup.LayoutParams(MATCH,dp(225)))
+        val barScroll=HorizontalScrollView(this).apply{isHorizontalScrollBarEnabled=false;setFillViewport(true);setBackgroundColor(bg)}
+        val barChart=BarChart(this,barValues,barLabels,muted,accent,dividerColor,bg)
+        attachPeriodSwipe(barChart)
+        barScroll.addView(barChart,ViewGroup.LayoutParams(dp(resources.displayMetrics.widthPixels/resources.displayMetrics.density.toIntSafe()-40),dp(225)))
         c.addView(barScroll,lp(MATCH,dp(225),0,0,0,18))
         c.addView(section("Drinking rhythm"))
         c.addView(label("Average water intake per day, grouped by the selected period. Reminder response markers are shown on the same timeline.",13f,muted),lp(MATCH,WRAP,0,0,0,8))
-        val timelineScroll=HorizontalScrollView(this).apply{isHorizontalScrollBarEnabled=false;setBackgroundColor(bg);attachPeriodSwipe(this)}
+        val timelineScroll=HorizontalScrollView(this).apply{isHorizontalScrollBarEnabled=false;setFillViewport(true);setBackgroundColor(bg)}
         val averages=averageBuckets(from,to,intake)
-        timelineScroll.addView(AverageLineChart(this,averages.first,averages.second,reminders,from,to,muted,accent,green,orange,dividerColor,bg),ViewGroup.LayoutParams(MATCH,dp(250)))
+        val rhythmChart=AverageLineChart(this,averages.first,averages.second,reminders,from,to,muted,accent,green,orange,dividerColor,bg)
+        attachPeriodSwipe(rhythmChart)
+        timelineScroll.addView(rhythmChart,ViewGroup.LayoutParams(dp(resources.displayMetrics.widthPixels/resources.displayMetrics.density.toIntSafe()-40),dp(250)))
         c.addView(timelineScroll,lp(MATCH,dp(250),0,0,0,8))
         val legend=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
         legend.addView(label("● Average intake",12f,accent),LinearLayout.LayoutParams(0,WRAP,1f))
@@ -270,20 +285,23 @@ class MainActivity : Activity() {
         var downY=0f
         view.setOnTouchListener { _,event ->
             when(event.action){
-                MotionEvent.ACTION_DOWN->{downX=event.x;downY=event.y;false}
+                MotionEvent.ACTION_DOWN->{downX=event.x;downY=event.y;true}
                 MotionEvent.ACTION_UP->{
                     val dx=event.x-downX
                     val dy=event.y-downY
                     if(kotlin.math.abs(dx)>dp(55)&&kotlin.math.abs(dx)>kotlin.math.abs(dy)*1.25f){
-                        if(dx<0&&periodOffset>-120){periodOffset--;showTab(2);true}
-                        else if(dx>0&&periodOffset<0){periodOffset++;showTab(2);true}
-                        else false
-                    } else false
+                        if(dx<0&&periodOffset>-120){periodOffset--;showTab(2)}
+                        else if(dx>0&&periodOffset<0){periodOffset++;showTab(2)}
+                    }
+                    true
                 }
-                else->false
+                MotionEvent.ACTION_CANCEL->true
+                else->true
             }
         }
     }
+
+    private fun Int.toIntSafe()=this.coerceAtLeast(1)
 
     private fun periodBounds():Pair<Long,Long>{
         val start=Calendar.getInstance().apply{
