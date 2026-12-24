@@ -59,7 +59,13 @@ class Store(context:Context) {
     fun respondToReminder(id:String?,ml:Int){val a=readReminders();val target=if(id.isNullOrBlank())a.lastOrNull{it.respondedAt==null}else a.firstOrNull{it.id==id};if(target!=null&&target.respondedAt==null){val now=System.currentTimeMillis();saveReminders(a.map{if(it.id==target.id)it.copy(respondedAt=now)else it});addDrink(ml,1,"notification")}else if(target==null)addDrink(ml,1,"notification")}
     fun dailyTotals(days:Int):List<DailyIntake>{val c=Calendar.getInstance();val out=mutableListOf<DailyIntake>();repeat(days.coerceAtLeast(1)){val d=dateKey(c);out.add(DailyIntake(d,intakeForDate(d)));c.add(Calendar.DAY_OF_YEAR,-1)};return out.reversed()}
     fun recentIntake(days:Int=14)=dailyTotals(days).filter{it.ml>0}.reversed()
-    fun averageForLastDays(days:Int)=dailyTotals(days).let{if(it.isEmpty())0 else it.sumOf{d->d.ml}/it.size}
+    fun averageForLastDays(days:Int):Int {
+        val totals=dailyTotals(days)
+        val first=totals.indexOfFirst { it.ml>0 }
+        if(first<0)return 0
+        val activeWindow=totals.drop(first)
+        return activeWindow.sumOf { it.ml }/activeWindow.size
+    }
     fun exportBackup():String{
         val root=JSONObject().put("format","HydrationReminderBackup").put("version",2).put("exportedAt",System.currentTimeMillis())
         root.put("settings",JSONObject().put("age",age).put("heightCm",heightCm.toDouble()).put("weightKg",weightKg.toDouble()).put("glassMl",glassMl).put("startMin",startMin).put("endMin",endMin).put("remindersOn",remindersOn).put("darkMode",darkMode))
