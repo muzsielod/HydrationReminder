@@ -272,7 +272,7 @@ class MainActivity : Activity() {
         c.addView(label("Total: "+volumeLabel(intake.sumOf{it.ml})+" · "+intake.size+" drinking events",13f,muted),lp(MATCH,WRAP,0,0,0,6))
         val barScroll=HorizontalScrollView(this).apply{isHorizontalScrollBarEnabled=false;setFillViewport(true);setBackgroundColor(bg)}
         val barChart=BarChart(this,barValues,barLabels,muted,accent,dividerColor,bg)
-        attachPeriodSwipe(barChart)
+        attachPeriodSwipe(barScroll)
         barScroll.addView(barChart,ViewGroup.LayoutParams(dp((resources.displayMetrics.widthPixels/resources.displayMetrics.density).toInt()-40),dp(225)))
         c.addView(barScroll,lp(MATCH,dp(225),0,0,0,18))
         c.addView(section("Drinking rhythm"))
@@ -280,7 +280,7 @@ class MainActivity : Activity() {
         val timelineScroll=HorizontalScrollView(this).apply{isHorizontalScrollBarEnabled=false;setFillViewport(true);setBackgroundColor(bg)}
         val averages=averageBuckets(from,to,intake)
         val rhythmChart=AverageLineChart(this,averages.first,averages.second,reminders,from,to,muted,accent,green,orange,dividerColor,bg)
-        attachPeriodSwipe(rhythmChart)
+        attachPeriodSwipe(timelineScroll)
         timelineScroll.addView(rhythmChart,ViewGroup.LayoutParams(dp((resources.displayMetrics.widthPixels/resources.displayMetrics.density).toInt()-40),dp(250)))
         c.addView(timelineScroll,lp(MATCH,dp(250),0,0,0,8))
         val legend=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
@@ -294,24 +294,31 @@ class MainActivity : Activity() {
     private fun attachPeriodSwipe(view:View) {
         var downX=0f
         var downY=0f
-        view.setOnTouchListener { _,event ->
+        var handled=false
+        view.setOnTouchListener { target,event ->
             when(event.action){
-                MotionEvent.ACTION_DOWN->{downX=event.x;downY=event.y;true}
+                MotionEvent.ACTION_DOWN->{downX=event.x;downY=event.y;handled=false;false}
                 MotionEvent.ACTION_UP->{
                     val dx=event.x-downX
                     val dy=event.y-downY
-                    if(kotlin.math.abs(dx)>dp(55)&&kotlin.math.abs(dx)>kotlin.math.abs(dy)*1.25f){
-                        if(dx<0&&periodOffset>-120){periodOffset--;showTab(2)}
-                        else if(dx>0&&periodOffset<0){periodOffset++;showTab(2)}
+                    if(!handled&&kotlin.math.abs(dx)>dp(45)&&kotlin.math.abs(dx)>kotlin.math.abs(dy)*1.25f){
+                        handled=true
+                        val nextOffset=when{
+                            dx<0&&periodOffset>-120->periodOffset-1
+                            dx>0&&periodOffset<0->periodOffset+1
+                            else->periodOffset
+                        }
+                        if(nextOffset!=periodOffset){
+                            target.post { periodOffset=nextOffset;showTab(2) }
+                        }
                     }
-                    true
+                    false
                 }
-                MotionEvent.ACTION_CANCEL->true
-                else->true
+                MotionEvent.ACTION_CANCEL->{handled=true;false}
+                else->false
             }
         }
     }
-
 
     private fun periodBounds():Pair<Long,Long>{
         val start=Calendar.getInstance().apply{
