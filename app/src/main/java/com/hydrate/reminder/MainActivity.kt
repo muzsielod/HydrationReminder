@@ -261,7 +261,7 @@ class MainActivity : Activity() {
         val timelineScroll=HorizontalScrollView(this).apply{isHorizontalScrollBarEnabled=true;setBackgroundColor(bg)}
         val timelineWidth=when(period){0->720;1->max(900,barValues.size*34);else->1200}
         val averages=averageBuckets(from,to,intake)
-        timelineScroll.addView(AverageLineChart(this,averages.first,averages.second,muted,accent,green,orange,dividerColor,bg),ViewGroup.LayoutParams(dp(timelineWidth),dp(250)))
+        timelineScroll.addView(AverageLineChart(this,averages.first,averages.second,reminders,from,to,muted,accent,green,orange,dividerColor,bg),ViewGroup.LayoutParams(dp(timelineWidth),dp(250)))
         c.addView(timelineScroll,lp(MATCH,dp(250),0,0,0,8))
         val legend=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
         legend.addView(label("● Average intake",12f,accent),LinearLayout.LayoutParams(0,WRAP,1f))
@@ -456,13 +456,25 @@ class MainActivity : Activity() {
                 p.color=labelColor;p.textSize=dp(10f);p.textAlign=Paint.Align.CENTER
                 canvas.drawText(labels.getOrNull(index)?: "",x+barWidth/2,height-dp(8f),p)
             }
+            // Reminder markers sit in a separate bottom lane; unanswered reminders are not treated as zero intake.
+            val span=(to-from).toDouble().coerceAtLeast(1.0)
+            reminders.forEach{r->
+                val at=if(r.respondedAt!=null)r.respondedAt!! else r.deliveredAt
+                val x=left+(((at-from).toDouble()/span).coerceIn(0.0,1.0).toFloat()*w)
+                val y=bottom+dp(16f)
+                p.color=if(r.respondedAt!=null)answeredColor else missedColor
+                if(r.respondedAt!=null)canvas.drawCircle(x,y,dp(4f),p) else {
+                    val tri=android.graphics.Path().apply{moveTo(x,y-dp(4f));lineTo(x-dp(4f),y+dp(4f));lineTo(x+dp(4f),y+dp(4f));close()}
+                    canvas.drawPath(tri,p)
+                }
+            }
             p.color=labelColor;p.textSize=dp(9f);p.textAlign=Paint.Align.RIGHT
             canvas.drawText(if(maxValue>=1000)String.format(Locale.getDefault(),"%.1f L",maxValue/1000f) else maxValue.toInt().toString()+" ml",left-dp(5f),top+dp(4f),p)
         }
         private fun dp(v:Float)=v*resources.displayMetrics.density
     }
 
-    private class AverageLineChart(context:Context,private val values:List<Float>,private val labels:List<String>,private val labelColor:Int,private val lineColor:Int,private val answeredColor:Int,private val missedColor:Int,private val gridColor:Int,private val backgroundColor:Int):View(context){
+    private class AverageLineChart(context:Context,private val values:List<Float>,private val labels:List<String>,private val reminders:List<ReminderEvent>,private val from:Long,private val to:Long,private val labelColor:Int,private val lineColor:Int,private val answeredColor:Int,private val missedColor:Int,private val gridColor:Int,private val backgroundColor:Int):View(context){
         private val p=Paint(Paint.ANTI_ALIAS_FLAG)
         override fun onDraw(canvas:Canvas){
             super.onDraw(canvas);canvas.drawColor(backgroundColor)
