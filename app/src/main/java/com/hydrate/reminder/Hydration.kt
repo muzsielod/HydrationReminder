@@ -3,6 +3,7 @@ package com.hydrate.reminder
 import android.content.Context
 import android.text.format.DateFormat
 import java.util.Calendar
+import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -63,4 +64,12 @@ object Hydration {
         c.set(Calendar.MINUTE, minuteOfDay % 60)
         return DateFormat.getTimeFormat(context).format(c.time)
     }
+}
+
+
+/** Formats water quantities consistently, switching to litres at 1,000 ml. */
+fun formatVolume(ml:Int):String {
+    if(ml<1000)return "$ml ml"
+    val formatted=String.format(Locale.getDefault(),"%.2f",ml/1000.0).trimEnd('0').trimEnd(',', '.')
+    return "$formatted L"
 }
