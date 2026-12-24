@@ -250,7 +250,18 @@ class MainActivity : Activity() {
         c.addView(label(periodTitle(),16f,fg).apply{gravity=Gravity.CENTER;setTypeface(null,Typeface.BOLD)},lp(MATCH,WRAP,0,4,0,8))
         val selectors=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
         listOf("Week","Month","Year").forEachIndexed{i,name->
-            selectors.addView(button(name,i==period){period=i;periodOffset=0;showTab(2)},LinearLayout.LayoutParams(0,WRAP,1f).apply{if(i>0)leftMargin=dp(4)})
+            selectors.addView(button(name,i==period){
+                period=i
+                periodOffset=0
+                val allIntake=store.intakeEvents()
+                periodOffset=(0 downTo -120).firstOrNull { offset ->
+                    periodOffset=offset
+                    val (start,end)=periodBounds()
+                    allIntake.any { it.at>=start && it.at<end }
+                }?:0
+                periodInitialized=true
+                showTab(2)
+            },LinearLayout.LayoutParams(0,WRAP,1f).apply{if(i>0)leftMargin=dp(4)})
         }
         c.addView(selectors,lp(MATCH,WRAP,0,0,0,10))
         val (from,to)=periodBounds()
