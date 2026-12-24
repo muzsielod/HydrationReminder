@@ -310,8 +310,24 @@ class MainActivity : Activity() {
                     gravity=Gravity.CENTER
                 },LinearLayout.LayoutParams(0,WRAP,1f))
             }
-            box.addView(markers,lp(MATCH,WRAP,0,2))
-            box.addView(label("Answered · Ignored · Awaiting response",11f,muted),lp(MATCH,WRAP,0,2))
+            box.addView(markers,lp(MATCH,WRAP,0,4))
+            val legend = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+            }
+            listOf(
+                green to "Answered — you pressed I drank the water",
+                ignoredRed to "Ignored — dismissed or not answered in time",
+                accent to "Awaiting response — still pending"
+            ).forEach { (color, description) ->
+                val item = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                item.addView(label("●",13f,color),lp(WRAP,WRAP,0,2))
+                item.addView(label(description,11f,muted),lp(MATCH,WRAP,8,2))
+                legend.addView(item,lp(MATCH,WRAP,0,2))
+            }
+            box.addView(legend,lp(MATCH,WRAP,0,2))
         }
         val actions=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
         actions.addView(button("I drank a glass",true){store.addDrink(store.glassMl);Scheduler.scheduleNext(this@MainActivity);Notifier.dismiss(this@MainActivity);showTab(0)},LinearLayout.LayoutParams(0,WRAP,2f))
