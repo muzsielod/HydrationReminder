@@ -294,8 +294,7 @@ class MainActivity : Activity() {
         timeRow.addView(field("To",toButton),LinearLayout.LayoutParams(0,WRAP,1f).apply{leftMargin=dp(8)})
         c.addView(timeRow,lp(MATCH,WRAP,0,10))
         c.addView(button("Send a test notification",false){
-            val id=store.recordReminder("test-"+System.currentTimeMillis())
-            Notifier.showReminder(this,0,1,store.glassMl,id)
+            Notifier.showReminder(this,0,1,store.glassMl,"test-"+System.currentTimeMillis(),true)
         },lp(MATCH,WRAP,0,12))
         c.addView(button("Save settings",true){saveSettings()},lp(MATCH,WRAP,0,8,0,18))
         c.addView(divider(),lp(MATCH,dp(1),0,6,0,14))
