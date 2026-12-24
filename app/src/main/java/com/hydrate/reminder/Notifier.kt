@@ -40,7 +40,7 @@ object Notifier {
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, CHANNEL_ID) else Notification.Builder(context)
         builder.setSmallIcon(R.drawable.ic_stat_drop)
         builder.setContentTitle("Time for a glass of water 💧")
-        builder.setContentText("Glass ${index + 1} of $total · $glassMl ml")
+        builder.setContentText("Glass ${index + 1} of $total · ${formatVolume(glassMl)}")
         builder.setColor(Color.parseColor("#1678C2"))
         builder.setCategory(Notification.CATEGORY_REMINDER)
         builder.setContentIntent(open)
